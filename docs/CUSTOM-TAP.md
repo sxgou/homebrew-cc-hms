@@ -24,7 +24,9 @@ libexec/tools/           bunfs-offsets.js / extract337.js / rewrite-hyb.js / set
 
 流程：
 
-1. `brew install` 只复制上述文件，不下载、不执行任何 Anthropic 产物。
+1. `brew install` 只复制上述文件，不下载、不执行任何 Anthropic 产物。公式的 `url`
+   是本仓库的 tag 归档（`cc-hybrid-2.1.337.tar.gz`，约 30 KB），不是 Anthropic 的
+   tarball；Homebrew 取源码时只拉这个小归档。
 2. 首次运行 `cc-hybrid` 时，`tools/setup-cache.js` 从 **npm 官方 registry** 下载
    `@anthropic-ai/claude-code-linux-arm64-musl-2.1.337.tgz`（约 185 MB）。
 3. 校验公式里固定的 `sha256`（`6459d3fa…e392`）。
@@ -117,9 +119,11 @@ release 或 `bottle do ... end` 里。**不要把 `--build-from-source` 写进 R
    仓库名不是 `homebrew-*`，所以 tap 命令必须带完整 URL；本地 tap 目录仍叫
    `homebrew-cc-hybrid`。
 
-4. 每次改版本：更新 `url`、`sha256`、`version`，同步 `tools/setup-cache.js` 的
-   `VERSION`/`URL`/`SHA256`，提交信息用 `<formula> <version> (new formula)` 或
-   `<formula> <version>`。
+4. 每次改版本：先提交并打 tag（如 `cc-hybrid-2.1.338`），再从
+   `https://github.com/sxgou/Claude-For-HarmonyOS/archive/refs/tags/<tag>.tar.gz`
+   下载归档、算出 sha256，更新公式的 `url`/`sha256`/`version`，同步
+   `tools/setup-cache.js` 的 `VERSION`/`URL`/`SHA256`，提交信息用
+   `<formula> <version> (new formula)` 或 `<formula> <version>`。
 5. 发布本身是对外行为：请确认法律风险与账号信息后再执行；不要把 Anthropic 的 tarball
    或解包产物上传到仓库或 release。
 

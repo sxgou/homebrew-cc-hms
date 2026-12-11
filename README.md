@@ -47,6 +47,8 @@ cc-hybrid --version    # 首次会下载并解包，最后输出 2.1.337 (Claude
 - 仓库名不是 `homebrew-*`，所以 `brew tap` 必须带完整 URL。
 - HarmonyOS 上使用普通 `brew install`；`--build-from-source`、`--build-bottle`、
   `brew fetch` 会被 HarmonyBrew 拒绝，不要写进安装命令。
+- 公式的源码 `url` 指向本仓库的 tag 归档（约 30 KB），安装时不会下载 Anthropic
+  的包；官方包只在首次运行时下载。
 - 安装前缀只有本项目的启动器、polyfill 与解包工具（12 个文件，约 60 KB），
   不含任何 Anthropic 产物。
 

@@ -12,8 +12,12 @@
 class CcHybrid < Formula
   desc "Launcher that runs Claude Code's official JS bundle on HarmonyOS Bun"
   homepage "https://github.com/sxgou/Claude-For-HarmonyOS"
-  url "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64-musl/-/claude-code-linux-arm64-musl-2.1.337.tgz"
-  sha256 "6459d3fa255f3e5807a9a084e9e190b93f6bf56320dc77082214af558f76e392"
+  # The source archive is this project's own tagged snapshot, not Anthropic's
+  # tarball: `brew install` must not download Anthropic content. The formula
+  # reads tools/ and hybrid/ from the tap checkout; the archive only feeds
+  # Homebrew's source-staging step. Claude Code itself is fetched at first run.
+  url "https://github.com/sxgou/Claude-For-HarmonyOS/archive/refs/tags/cc-hybrid-2.1.337.tar.gz"
+  sha256 "4645d6abd5d9c52ed6c613c0bbf5cccc1a01ac0e95c5bbbb183ebe6143423272"
   version "2.1.337"
   license :cannot_represent
 
