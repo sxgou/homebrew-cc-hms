@@ -39,6 +39,10 @@ class CcHms < Formula
     cp_r tap_root/"hybrid", buildpath
     cp_r tap_root/"tools", buildpath
 
+    # bump.js is a maintainer tool: it rewrites Formula/ and tags the tap
+    # checkout, so it cannot work from inside the Cellar.
+    rm_rf buildpath/"tools/bump.js"
+
     # Install individual files: `libexec.install "hybrid"` would create
     # libexec/hybrid/, but the launcher expects the entry module and the
     # polyfill directly under libexec/.

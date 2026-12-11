@@ -127,19 +127,38 @@ cc-hms --version    # 首次会下载并解包，最后输出 2.1.337 (Claude Co
 
 ## 升级
 
-更新公式里的 `version`、`tools/setup-cache.js` 的 `VERSION` / `URL` / `SHA256`
-（新版本删掉或重置 `revision`），然后：
+`tools/bump.js` 把版本抬升收敛成两步（默认 dry-run，不改文件，也不会 commit/push）：
 
 ```sh
-brew update
-brew upgrade cc-hms     # 或 brew reinstall cc-hms
+bun tools/bump.js             # 查 npm latest → 下载 tgz → 打印改动和 sha256
+bun tools/bump.js --write     # 改 tools/setup-cache.js，并在 HEAD 打 tag cc-hms-<版本>
+git push origin cc-hms-<版本>    # 只推 tag，main 不动
+bun tools/bump.js --finish    # 抓取该 tag 归档算 sha256，改写公式的 url/sha256/version
+git add Formula/c/cc-hms.rb tools/setup-cache.js
+git commit -m "formula: <版本>"
+git push origin main
 ```
 
-下一次启动 `cc-hms` 会自动为新版本下载并解包到 `cc-hms/<新版本>/`，旧缓存原样保留，
-可以直接删掉以回收空间。
+然后 `brew update && brew upgrade cc-hms`。下一次启动会自动为新版本下载并解包到
+`cc-hms/<新版本>/`，旧缓存原样保留，可以直接删掉以回收空间。
+
+tag 必须在版本提交**之前**打：公式的 `url` 指向本仓库的 tag 归档，归档里的公式副本
+又含它自己的 sha256，形成自指，所以只能先推 tag、再算归档哈希、最后改公式。
+离线或本地测试可以加 `--tarball=<tgz>`；`--finish --archive=<归档>` 可跳过下载。
+
+**上游从 2.1.339 起改成 AOT 打包**：官方二进制把程序主体编译成 `BUNAOT01` 镜像，`.bun`
+里只剩入口桩和资源，没有可提取的 JS 模块图，混合运行方式无法使用。`bump.js` 下载后会检测
+这一点并直接拒绝；本项目可用的上游版本停在 **2.1.337**。原因与证据见
+[docs/REPRODUCE.md](docs/REPRODUCE.md) 第 1.2 节。
+
+`bump.js` 只负责打包和版本号。如果新版又引入 `Bun.ant.*` 原生接口，`--version` 可能
+通过而 TUI 异常，这时仍要按 [docs/REPRODUCE.md](docs/REPRODUCE.md) 第 7 节补 polyfill。
 
 只改了本项目代码、没换 Claude Code 版本时，不必动 `version`：把公式的 `revision`
 加一（没有就从 1 开始）再推送，`brew upgrade cc-hms` 就会重装。
+
+手动步骤（不用脚本时）：更新公式里的 `version`、`tools/setup-cache.js` 的
+`VERSION` / `URL` / `SHA256`（新版本删掉或重置 `revision`），tag 顺序同上。
 
 公式带 `livecheck`，跟踪的是 npm 上 Claude Code 的 latest，而不是本仓库的 tag。
 本机 rubygems 镜像鉴权有问题时 `brew livecheck` 会失败（同 `brew test`），
@@ -182,6 +201,7 @@ tools/
   extract337.js        从官方二进制包中解出内嵌的 JS 模块图（bunfs），支持 --auto
   rewrite-hyb.js       把模块图里的 /$bunfs/root/… 路径改写成安装目录绝对路径
   setup-cache.js       公式首次运行用：下载官方 tgz → 校验 sha256 → 解包到用户缓存
+  bump.js              版本抬升：查 npm latest、算 sha256、分两阶段改 setup-cache/公式并打 tag
   envrun.sh            仅设置混合环境的包装器（跑测试或不直接跑 cli.js 时用）
   pty_drive.py         pty 测试驱动：应答终端能力查询，驱动 TUI 并抓屏
 ```

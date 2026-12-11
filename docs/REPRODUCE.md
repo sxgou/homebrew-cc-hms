@@ -15,6 +15,7 @@
 | 步骤 | 命令 / 检查点 | 通过标准 |
 | --- | --- | --- |
 | 1. 解包 | `tar xzf <新版>.tgz -C /tmp/ccNEW package/claude` | 得到 ELF 二进制 |
+| 1b. 打包检查 | `bun tools/bump.js --version=<新版> --tarball=<tgz>` | 不报 `BUNAOT01`（见 1.2） |
 | 2. 定位偏移 | `bun tools/bunfs-offsets.js /tmp/ccNEW/package/claude` | 输出 `records`、`name0` 正常 |
 | 3. 提取 | `bun tools/extract337.js <bin> <out> --auto` | 文件数 = `records`，无 dup |
 | 4. 改写路径 | `bun tools/rewrite-hyb.js <install>` | 打印 `files changed` 与入口 |
@@ -45,6 +46,24 @@ Bun 的编译产物 = 原生 Bun 运行时 + 打包进去的 JS 模块图（bunf
 
 若未来版本又引入新的原生 API，`--version`/`-p` 往往仍能跑，TUI 才暴露问题；届时按第 7 节
 同样的方法找差集、补 polyfill。
+
+### 1.2 上游打包方式变化：2.1.339 起改为 AOT（2026-12）
+
+2.1.337（2026-12-04）的 `.bun` 段是 4486 条记录、完整的 JS 模块图（入口 `cli` 36 KB，可直接
+提取）。2.1.339（12-07）起，官方用 Bun 1.4.6 把整个程序编译成 **AOT 镜像**：
+
+- 模块记录数降到 155–157 条，其中 5 条 JS 记录（`cli`、`hooks-worker`、
+  `leak-scan-canary.js`、`audio-capture.js`、`clipboard-napi.js`）的 `contents` 长度为 0；
+- `.bun` 载荷（相对 payload 约 64 KB 处）以 `BUNAOT01` 开头，源码只以字符串/常量形式零星
+  出现，没有连续的 JS 模块文本；
+- 剩余记录都是资源（`.md.zst`、字体、图表等），没有 `chunk-*.js`。
+
+AOT 镜像与构建它的 Bun 版本和架构绑定，不能交给另一个 Bun 加载，因此混合路线对这些版本
+无效。`tools/bump.js` 下载 tgz 后会流式扫描 `package/claude` 前 160 MB，发现 `BUNAOT01`
+就报错并提示不要抬版本。已确认 2.1.339 / 2.1.340 / 2.1.341 / 2.1.345 都是 AOT；2.1.338
+未发布。本项目可用的最后一版是 **2.1.337**。
+
+若将来官方改回带 JS 模块图的打包，按本文其余步骤重试即可。
 
 ---
 
@@ -323,6 +342,7 @@ python3 tools/pty_drive.py --cmd ~/.local/share/cc-hms/cc-hms.sh \
 | 跨会话消息“不安全”警告 | socket 目录组可写 | 700 私有目录 + `--messaging-socket-path` |
 | 提取后文件互相 `/$bunfs/...` 找不到 | 没做路径改写 | 跑 `rewrite-hyb.js` |
 | 名字乱码/错位 | 表基址多/少 8 字节，或把 `MLEN` 读到 +40 | 记录从 `MOFF+8` 开始；`MLEN` 在 `+36` |
+| 记录数骤降（4486 → 157）、JS 全是 0 字节 | 官方改为 AOT 打包（`BUNAOT01`） | 混合路线不适用，停在 2.1.337（见 1.2） |
 | 少量文件内容乱码 | UTF-16LE 记录未转码 | `enc==2` 时按 UTF-16LE 解码再写 UTF-8 |
 | `/exit` 在 pty 里不返回 | 测试台现象 | 以真实终端为准 |
 
@@ -331,6 +351,7 @@ python3 tools/pty_drive.py --cmd ~/.local/share/cc-hms/cc-hms.sh \
 ## 10. 升级 checklist
 
 - [ ] 新版 tgz 解包，二进制存在且是 ELF64
+- [ ] 不是 AOT 打包（`bump.js` 未报 `BUNAOT01`；2.1.339+ 都是 AOT）
 - [ ] `bunfs-offsets.js` 能自动识别（否则按 3.2 手工推导）
 - [ ] `--inspect` 文件数 = 记录数、无 dup、无未匹配前缀
 - [ ] 提取后 spot check 一个 `.js` 文件开头不是二进制/乱码
@@ -340,6 +361,8 @@ python3 tools/pty_drive.py --cmd ~/.local/share/cc-hms/cc-hms.sh \
 - [ ] pty 下 TUI 能看到界面并能输入
 - [ ] 检查 `Bun.ant.*` 差集是否有新增（`grep -oh "Bun\.ant\.[A-Za-z_$]*" bundle/*.js | sort -u`）
 - [ ] 记录新偏移与新版本号到本文件/知识库
+- [ ] 公式发版：`bun tools/bump.js --write` → 推 `cc-hms-<版本>` tag → `--finish`
+      （见 CUSTOM-TAP.md）
 - [ ] `brew reinstall cc-hms` 后 tap 文件仍完整（见 CUSTOM-TAP.md 的“两个实现坑”）
 
 ---

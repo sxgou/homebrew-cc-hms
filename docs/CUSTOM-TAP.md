@@ -28,6 +28,9 @@ libexec/ant-polyfill.js  Bun.ant.CellSegmenter 的 JS 实现
 libexec/tools/           bunfs-offsets.js / extract337.js / rewrite-hyb.js / setup-cache.js
 ```
 
+`tools/bump.js` 是维护者工具（改公式、打 tag），只在 tap 检出目录里用；公式安装时
+会排除它，不会进 Cellar。
+
 流程：
 
 1. `brew install` 只复制上述文件，不下载、不执行任何 Anthropic 产物。公式的 `url`
@@ -35,10 +38,10 @@ libexec/tools/           bunfs-offsets.js / extract337.js / rewrite-hyb.js / set
    tarball；Homebrew 取源码时只拉这个小归档。
 2. 首次运行 `cc-hms` 时，`tools/setup-cache.js` 从 **npm 官方 registry** 下载
    `@anthropic-ai/claude-code-linux-arm64-musl-2.1.337.tgz`（约 185 MB）。
-3. 校验公式里固定的 `sha256`（`6459d3fa…e392`）。
+3. 校验 `setup-cache.js` 里固定的 `sha256`（`6459d3fa…e392`）。
 4. 用 `tar` 解出 `package/claude`，`extract337.js --auto` 解出内嵌 JS 模块图，
    `rewrite-hyb.js` 改写 bunfs 虚拟路径，产物写入
-   `${XDG_CACHE_HOME:-$HOME/.cache}/cc-hms/bundle`。
+   `${XDG_CACHE_HOME:-$HOME/.cache}/cc-hms/<version>/bundle`。
 5. 官方二进制**只被读取，从不执行**；之后每次启动直接跑缓存里的 JS bundle。
 
 这样：没有再分发、没有托管镜像、没有改造官方二进制本身；升级就是改公式的
@@ -133,9 +136,22 @@ release 或 `bottle do ... end` 里。**不要把 `--build-from-source` 写进 R
    - **只改本项目源码/文档**：不用打新 tag。把公式里的 `revision` 加一（没有就从 1 开始），
      推送 `main`，`brew upgrade cc-hms` 就会重装。`revision` 是 Homebrew 为“同一上游版本、
      打包变了”准备的字段。
-   - **上游出新版本**：同步三处 —— `Formula/c/cc-hms.rb` 的 `version`（并删掉/重置
-     `revision`）、`tools/setup-cache.js` 的 `VERSION`/`URL`/`SHA256`、以及公式的
-     `url`/`sha256`（tag 按上面的顺序打）。提交信息用 `<formula> <version>`。
+   - **上游出新版本**：用 `bun tools/bump.js` 分两步（默认 dry-run，不会 commit/push）：
+
+     ```sh
+     bun tools/bump.js --write
+     git push origin cc-hms-<版本>    # 只推 tag，main 不动
+     bun tools/bump.js --finish
+     ```
+
+     注意：2.1.339 起官方改用 AOT 打包（`BUNAOT01` 镜像），没有可提取的 JS 模块图；
+     `bump.js` 下载后会检测并拒绝这类版本，上游可用的最后一版是 **2.1.337**。
+
+     `--write` 更新 `tools/setup-cache.js` 的 `VERSION`/`URL`/`SHA256`，并把
+     `cc-hms-<版本>` 打在 HEAD 上；`--finish` 抓取该 tag 归档、算 sha256、改写公式的
+     `version`/`url`/`sha256` 并移除 `revision`。提交信息用 `<formula> <version>`。
+     手动做法同前：三处一起改（公式 `version`、`setup-cache.js` 三个常量、公式
+     `url`/`sha256`），tag 按上面的顺序打。
    - `livecheck` 跟踪的是 npm 上 Claude Code 的 latest，不必等 tap 的 tag。本机
      rubygems 镜像鉴权有问题时 `brew livecheck` 会失败（`brew test` 同样），
      这时直接 `curl -fsSL https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64-musl/latest`。
