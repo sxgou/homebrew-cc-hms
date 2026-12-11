@@ -82,9 +82,11 @@ cc-hms --version    # 首次会下载并解包，最后输出 2.1.337 (Claude Co
 2. 校验公式中固定的 sha256（`6459d3fa…e392`），不匹配立即删除并报错；
 3. 用 `tar` 解出 `package/claude`，再由 `extract337.js --auto` 解出内嵌 JS 模块图，
    `rewrite-hyb.js` 改写虚拟路径；
-4. 产物写入 `${XDG_CACHE_HOME:-$HOME/.cache}/cc-hms`（约 100 MB）。
+4. 产物写入 `${XDG_CACHE_HOME:-$HOME/.cache}/cc-hms/<version>`（约 100 MB），
+   最后跑一次 `--version` 冒烟检查，失败就不留下“看起来已完成”的缓存。
 
 官方二进制只被读取，从不执行。之后每次启动直接使用缓存，热启动约 2 秒。
+缓存按版本分目录：升级公式不会继续用旧 bundle，正在运行的旧会话也不会被抽掉文件。
 
 ### 配置（环境变量）
 
@@ -95,6 +97,7 @@ cc-hms --version    # 首次会下载并解包，最后输出 2.1.337 (Claude Co
 | `CC_HMS_TARBALL` | 用本地已有的 tgz（仍会校验 sha256） | 从 registry 下载 |
 | `CC_HMS_FORCE=1` | 忽略已完成缓存，强制重新下载/解包 | 不强制 |
 | `CC_HMS_BUN` | 指定别的 bun 可执行文件 | `PATH` 中的 `bun` |
+| `CC_HMS_ALLOW_ANY_DIR=1` | 允许把缓存解到非 `<version>` 目录（仅手动调试） | 不允许 |
 | `XDG_CACHE_HOME` | 缓存根目录 | `$HOME/.cache` |
 | `XDG_RUNTIME_DIR` | 私有 socket/临时目录 | 缓存下的 `run/` |
 
@@ -124,8 +127,23 @@ cc-hms --version    # 首次会下载并解包，最后输出 2.1.337 (Claude Co
 
 ## 升级
 
-更新公式里的 `url` / `sha256` / `version`，同步 `tools/setup-cache.js` 的
-`VERSION` / `URL` / `SHA256`，然后 `brew reinstall cc-hms`。
+更新公式里的 `version`、`tools/setup-cache.js` 的 `VERSION` / `URL` / `SHA256`
+（新版本删掉或重置 `revision`），然后：
+
+```sh
+brew update
+brew upgrade cc-hms     # 或 brew reinstall cc-hms
+```
+
+下一次启动 `cc-hms` 会自动为新版本下载并解包到 `cc-hms/<新版本>/`，旧缓存原样保留，
+可以直接删掉以回收空间。
+
+只改了本项目代码、没换 Claude Code 版本时，不必动 `version`：把公式的 `revision`
+加一（没有就从 1 开始）再推送，`brew upgrade cc-hms` 就会重装。
+
+公式带 `livecheck`，跟踪的是 npm 上 Claude Code 的 latest，而不是本仓库的 tag。
+本机 rubygems 镜像鉴权有问题时 `brew livecheck` 会失败（同 `brew test`），
+这时直接看 <https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64-musl/latest>。
 
 完整步骤（偏移定位 → 提取 → 改写 → 验证 → 排错）见 [docs/REPRODUCE.md](docs/REPRODUCE.md)。
 

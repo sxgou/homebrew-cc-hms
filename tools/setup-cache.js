@@ -11,9 +11,14 @@
 // any bottle contain only our own code, never Anthropic artifacts. The tarball
 // is fetched from the publisher on the user's machine.
 //
+// The cache directory is expected to be named after the Claude Code version
+// (the launcher uses $XDG_CACHE_HOME/cc-hms/<version>), so a stale bundle can
+// never be mistaken for the current one.
+//
 // Env overrides for testing/offline use:
-//   CC_HMS_TARBALL  path to an already-downloaded tgz (still verified)
-//   CC_HMS_FORCE=1  re-extract even if the cache looks complete
+//   CC_HMS_TARBALL       path to an already-downloaded tgz (still verified)
+//   CC_HMS_FORCE=1       re-extract even if the cache looks complete
+//   CC_HMS_ALLOW_ANY_DIR=1  skip the <version> directory-name check
 
 const fs = require("fs");
 const path = require("path");
@@ -27,6 +32,13 @@ const SHA256 = "6459d3fa255f3e5807a9a084e9e190b93f6bf56320dc77082214af558f76e392
 const DST = path.resolve(process.argv[2] || process.env.CC_HMS_DIR || "");
 if (!DST) {
   console.error("usage: bun setup-cache.js <cache-dir>");
+  process.exit(1);
+}
+if (path.basename(DST) !== VERSION && process.env.CC_HMS_ALLOW_ANY_DIR !== "1") {
+  console.error(
+    "cc-hms: cache directory must be named " + VERSION + " (got " + path.basename(DST) + ")"
+  );
+  console.error("cc-hms: set CC_HMS_ALLOW_ANY_DIR=1 only for manual testing");
   process.exit(1);
 }
 
@@ -110,6 +122,50 @@ async function download() {
   }
 }
 
+// Run the freshly extracted bundle once. A missing file is an install bug, but
+// a bundle that cannot print its version is a broken cache: fail before the
+// launcher records it as ready, instead of failing the user's first session.
+function smokeTest() {
+  const candidates = [
+    path.join(__dirname, "..", "hyb-entry.js"), // installed libexec/
+    path.join(__dirname, "..", "hybrid", "hyb-entry.js"), // development checkout
+  ];
+  const entry = candidates.find((p) => fs.existsSync(p));
+  if (!entry) {
+    log("smoke test skipped: entry module not found next to setup-cache.js");
+    return;
+  }
+
+  const env = { ...process.env, CC_HMS_DIR: DST, DISABLE_AUTOUPDATER: "1" };
+  for (const k of [
+    "CLAUDECODE",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_PID",
+    "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_EFFORT",
+    "CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST",
+  ])
+    delete env[k];
+
+  const p = Bun.spawnSync({
+    cmd: [process.execPath, entry, "--version"],
+    env,
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 120000,
+  });
+  const out = p.stdout ? new TextDecoder().decode(p.stdout).trim() : "";
+  const err = p.stderr ? new TextDecoder().decode(p.stderr).trim() : "";
+  if (!out.includes(VERSION + " (Claude Code)")) {
+    throw new Error(
+      "smoke test failed (exit " + p.exitCode + "): " + (err || out || "no output")
+    );
+  }
+  log("smoke test passed: " + out.split("\n")[0]);
+}
+
 function verify() {
   const hash = crypto.createHash("sha256");
   const fd = fs.openSync(tgz, "r");
@@ -129,11 +185,15 @@ async function main() {
     await download();
     verify();
     log("extracting the JS bundle (this takes a few seconds)");
+    // The directory is version-scoped, but a previous attempt may have died
+    // half-way; start from a clean bundle so no stale chunk survives.
+    fs.rmSync(bundle, { recursive: true, force: true });
     fs.rmSync(tmp, { recursive: true, force: true });
     fs.mkdirSync(tmp, { recursive: true, mode: 0o700 });
     run(["tar", "-xzf", tgz, "-C", tmp, "package/claude"]);
     run([process.execPath, path.join(__dirname, "extract337.js"), path.join(tmp, "package", "claude"), bundle, "--auto"]);
     run([process.execPath, path.join(__dirname, "rewrite-hyb.js"), DST]);
+    smokeTest();
     fs.rmSync(tmp, { recursive: true, force: true });
     fs.rmSync(tgz, { force: true });
     log("ready");

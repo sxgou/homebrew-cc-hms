@@ -19,7 +19,15 @@ class CcHms < Formula
   url "https://github.com/sxgou/homebrew-cc-hms/archive/refs/tags/cc-hms-2.1.337.tar.gz"
   sha256 "070f6bed4e6023facf9e22237674b8146f7351ed3ab4cbb68a4ba0feef6a9b4f"
   version "2.1.337"
+  revision 1
   license :cannot_represent
+
+  # Track Claude Code itself, not this tap's tags: the launcher pins one
+  # upstream build, and the tap archive below is only a source-staging detail.
+  livecheck do
+    url "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64-musl/latest"
+    regex(/"version"\s*:\s*"([0-9]+(?:\.[0-9]+)+)"/i)
+  end
 
   depends_on "bun"
 
@@ -75,10 +83,15 @@ class CcHms < Formula
         exit 1
       fi
 
-      CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/cc-hms
+      # Cache per Claude Code version: an upgrade must never keep running an
+      # older extracted bundle, and re-extracting must not pull files out from
+      # under a session that is already running the previous version.
+      ROOT=${XDG_CACHE_HOME:-$HOME/.cache}/cc-hms
+      CACHE=$ROOT/#{version}
       if [ ! -f "$CACHE/bundle/cli.js" ]; then
         mkdir -p "$CACHE" || exit 1
-        chmod 700 "$CACHE"
+        chmod 700 "$ROOT" 2>/dev/null || true
+        chmod 700 "$CACHE" || exit 1
         "$BUN" "$HYB/tools/setup-cache.js" "$CACHE" || exit 1
       fi
       export CC_HMS_DIR="$CACHE"
@@ -102,7 +115,9 @@ class CcHms < Formula
       itself contains no Anthropic code: on first run the launcher downloads
       Claude Code's official #{version} tarball from the npm registry (about
       185 MB), verifies it and extracts the JS bundle into
-      ${XDG_CACHE_HOME:-~/.cache}/cc-hms. Claude Code is proprietary: you
+      ${XDG_CACHE_HOME:-~/.cache}/cc-hms/#{version}. Each version gets its own
+      cache directory, so an upgrade never reuses an older bundle. Claude Code
+      is proprietary: you
       need your own Claude subscription or API credentials, and Anthropic's
       terms of service apply.
 
@@ -114,6 +129,7 @@ class CcHms < Formula
 
   test do
     assert_predicate bin/"cc-hms", :executable?
+    assert_match "cc-hms/#{version}", (bin/"cc-hms").read
     assert_path_exists libexec/"hyb-entry.js"
     assert_path_exists libexec/"ant-polyfill.js"
     assert_path_exists libexec/"tools/extract337.js"

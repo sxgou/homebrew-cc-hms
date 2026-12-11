@@ -125,11 +125,20 @@ release 或 `bottle do ... end` 里。**不要把 `--build-from-source` 写进 R
    仓库名符合 `homebrew-<name>` 约定，tap 命令不需要再带 URL；本地 tap 目录为
    `homebrew-cc-hms`。
 
-4. 每次改版本：先提交并打 tag（如 `cc-hms-2.1.338`），再从
-   `https://github.com/sxgou/homebrew-cc-hms/archive/refs/tags/<tag>.tar.gz`
-   下载归档、算出 sha256，更新公式的 `url`/`sha256`/`version`，同步
-   `tools/setup-cache.js` 的 `VERSION`/`URL`/`SHA256`，提交信息用
-   `<formula> <version> (new formula)` 或 `<formula> <version>`。
+4. 版本更新分两种情况，先弄清楚一点：**公式的 `url` 归档只是 Homebrew 的源码暂存步骤**。
+   `install` 实际是从 tap 检出目录（`tap.path`）复制 `hybrid/` 和 `tools/`，归档内容不参与
+   安装。归档里的公式副本又含它自己的 sha256，形成自指，所以 tag 要打在版本更新提交
+   **之前**（本仓库的 `cc-hms-2.1.337` 就指向更早的提交）。
+
+   - **只改本项目源码/文档**：不用打新 tag。把公式里的 `revision` 加一（没有就从 1 开始），
+     推送 `main`，`brew upgrade cc-hms` 就会重装。`revision` 是 Homebrew 为“同一上游版本、
+     打包变了”准备的字段。
+   - **上游出新版本**：同步三处 —— `Formula/c/cc-hms.rb` 的 `version`（并删掉/重置
+     `revision`）、`tools/setup-cache.js` 的 `VERSION`/`URL`/`SHA256`、以及公式的
+     `url`/`sha256`（tag 按上面的顺序打）。提交信息用 `<formula> <version>`。
+   - `livecheck` 跟踪的是 npm 上 Claude Code 的 latest，不必等 tap 的 tag。本机
+     rubygems 镜像鉴权有问题时 `brew livecheck` 会失败（`brew test` 同样），
+     这时直接 `curl -fsSL https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64-musl/latest`。
 5. 发布本身是对外行为：请确认法律风险与账号信息后再执行；不要把 Anthropic 的 tarball
    或解包产物上传到仓库或 release。
 
@@ -137,7 +146,13 @@ release 或 `bottle do ... end` 里。**不要把 `--build-from-source` 写进 R
 
 ```sh
 brew install cc-hms
-cc-hms --version     # 首次：下载 → 校验 → 解包；输出 2.1.337 (Claude Code)
+cc-hms --version     # 首次：下载 → 校验 → 解包 → 冒烟；输出 2.1.337 (Claude Code)
 cc-hms --help
+ls "${XDG_CACHE_HOME:-$HOME/.cache}/cc-hms"   # 应只有按版本命名的目录，如 2.1.337
 brew reinstall cc-hms   # tap 文件应保持完整（见坑 1）
 ```
+（`brew livecheck cc-hms` 在 rubygems 镜像鉴权正常时才可用。）
+
+排错：`--version` 冒烟失败时 `setup-cache.js` 会删掉未完成的 bundle 并以非零退出，
+不会留下“看起来已完成”的缓存；下次启动会重新解包。手动重跑用
+`CC_HMS_FORCE=1`，离线可用 `CC_HMS_TARBALL=` 指向本地 tgz（仍校验 sha256）。
