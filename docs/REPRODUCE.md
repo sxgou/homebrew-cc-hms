@@ -3,7 +3,7 @@
 这份文档记录 2.1.337 混合运行的完整推导过程，目标是**下一个版本发布后，按同样步骤在半天内
 复现**。命令都在本仓库根目录执行；涉及本机路径的用变量代替。
 
-> 一句话原理：官方新版的**原生二进制**在 HarmonyOS 上必崩，但它的 **JS 模块图**（打包在
+> 一句话原理：官方新版的**原生二进制**在 HarmonyOS 上要三处补丁才能启动，但它的 **JS 模块图**（打包在
 > 二进制的 bunfs 里）本身是跨平台的。把模块图解出来，用 HarmonyBrew 提供的 **bun**
 > （本机验证 1.4.5）执行，再补一个 `Bun.ant.CellSegmenter` 的 JS 实现，就能得到完整的
 > 新版 CLI/TUI。
@@ -27,7 +27,7 @@
 
 ---
 
-## 1. 根因：为什么原生跑不了、混合为什么可行
+## 1. 根因：为什么默认选混合、原生补丁又是什么
 
 ### 1.1 原生二进制的失败方式
 
@@ -36,11 +36,29 @@
 - 未签名或没有 `.codesign` 的 ELF 会被执行策略拒绝（`EACCES`）；
 - 用 `~/.harmonybrew/bin/binary-sign-tool` + DevEco 材料签名后可以启动，但 **2.1.337 自带的
   Bun 1.4.6 会在约 119ms 后 `panic: abort()`，exit 134**；
-- 换 `LD_PRELOAD`、关 JIT、改环境变量、换签名方式都无效——崩溃发生在 Bun 运行时初始化阶段，
-  在应用代码之前。
+- 崩溃点在 Bun 运行时初始化，应用代码之前。早期结论是“Bun ≥ 1.4.1 与 HarmonyOS 不兼容”，
+  但 2026-12-11 已定位为三处独立缺口，并在一份 2.1.337 上逐项验证（见 1.3）。
 
-结论：**不要试图修原生二进制**。问题在 Bun ≥ 1.4.1 与 HarmonyOS 内核/ABI 的交互，不在
-Claude Code 的 JS。
+### 1.3 原生路线的三补丁（已验证，未作为默认方案）
+
+按顺序做三步，缺一步都跑不起来：
+
+1. **保留 ELF 映射空洞后再签名**。`binary-sign-tool` 按节重建 ELF，PT_LOAD 中不被任何
+   section 覆盖的字节会被丢掉，其中含 Bun 的嵌入图定位指针。签名前为每个空洞补一个
+   `.ohos.loadgap.N`（SHT_PROGBITS）节；签名后校验入口、PT_LOAD、PT_TLS 和映射字节不变。
+   反证：只签名不补节，二进制把自己当普通 bun，`--version` 输出 `1.4.6`。
+2. **用 `LD_PRELOAD` 补 COPY 重定位**。OHOS 的 musl ldso 不应用可执行的
+   `R_AARCH64_COPY`，`stdout`/`stderr`/`environ`/`__stack_chk_guard` 保持为零；Bun 1.4.1+
+   在 stdio 初始化时 `setvbuf(stdout)` 触发 abort。constructor 里用 `dl_iterate_phdr`
+   找到 exe（`dlpi_addr==0`）和 ldso（名字含 `ld-musl`），按符号名 memcpy 即可。
+3. **interpose libc `syscall` 模拟 `close_range`**。终端 seccomp 会 SIGSYS 杀掉
+   `close_range(4, UINT_MAX, CLOSE_RANGE_CLOEXEC)`；用 asm 蹦床接管 `syscall`，`close_range`
+   改成遍历 `/proc/self/fd` 实现，其余系统调用走原始 `svc #0` 转发并恢复 libc 的
+   `-1/errno` 约定。反证：补丁 1 后不加 shim，仍是 120ms `panic: abort()`。
+
+结果：官方 2.1.337 + 补丁可在本机直接 `--version` 输出 `2.1.337 (Claude Code)`、`--help`
+正常。代价是产物 384 MB（混合方案约 100 MB），且每次升级都要重新签名/验证；所以默认
+仍走 1.2 的混合路线。参考实现：<https://github.com/jerry-271828/claude-code>。
 
 ### 1.2 为什么混合可行
 
@@ -326,7 +344,7 @@ python3 tools/pty_drive.py --cmd ~/.local/share/cc-hms/cc-hms.sh \
 
 | 现象 | 根因 | 处理 |
 | --- | --- | --- |
-| 启动 ~119ms 后 exit 134、`panic` | 跑了原生二进制或它自带的 Bun ≥1.4.1 | 不要跑原生二进制；用 HarmonyBrew 的 `bun` 跑混合入口 |
+| 启动 ~119ms 后 exit 134、`panic` | 跑了原生二进制或它自带的 Bun ≥1.4.1，且没打齐三补丁 | 用 HarmonyBrew 的 `bun` 跑混合入口；或按 1.3 打齐三补丁 |
 | 直接 `EACCES` | ELF 未签名 | 用 `binary-sign-tool` 签名，或别跑原生二进制 |
 | 启动先打 `error: Cannot read directory "/storage/Users/": EPERM` | Bun CLI `--preload` 启动时扫描 cwd 祖先，`/storage/Users` 不可列 | 改用入口模块 `hyb-entry.js`（先 import polyfill 再 import cli.js），别用 `--preload`。消息来自 Bun 原生，JS 侧只在日志脱敏正则里出现过该字符串 |
 | `--version` 正常、`-p` 正常、TUI 全白 | `Bun.ant.CellSegmenter` 缺失或没被调用 | 检查入口 `hyb-entry.js` 是否先加载了 polyfill、polyfill 是否赋值；加日志看 `segment` 调用次数 |

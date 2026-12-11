@@ -8,8 +8,9 @@
 
 ## 背景
 
-官方从 2.1.113 起只发原生二进制包，而该包依赖 Bun ≥ 1.4.1，在 HarmonyOS 上启动约 119ms
-就 `panic: abort()`（exit 134），签名与 `LD_PRELOAD` 都救不回来。本项目采用**混合运行**：
+官方从 2.1.113 起只发原生二进制包。它在 HarmonyOS 上不是“直接不可用”，而是有三处缺口
+（签名器丢映射数据、ldso 不应用 COPY 重定位、seccomp 杀 `close_range`），要同时打三个补丁
+才能启动，产物约 384 MB，且每次升级都要重新签名和验证。本项目选择更轻的**混合运行**：
 
 > 用官方 2.1.337 包的 JS 模块图（从二进制中解出）+ HarmonyBrew 提供的 Bun 运行，再由
 > `ant-polyfill.js` 补齐官方私有的 `Bun.ant.CellSegmenter` 原生契约。
