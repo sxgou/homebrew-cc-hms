@@ -17,7 +17,7 @@ class CcHms < Formula
   # reads tools/ and hybrid/ from the tap checkout; the archive only feeds
   # Homebrew's source-staging step. Claude Code itself is fetched at first run.
   url "https://github.com/sxgou/homebrew-cc-hms/archive/refs/tags/cc-hms-2.1.337.tar.gz"
-  sha256 "4645d6abd5d9c52ed6c613c0bbf5cccc1a01ac0e95c5bbbb183ebe6143423272"
+  sha256 "070f6bed4e6023facf9e22237674b8146f7351ed3ab4cbb68a4ba0feef6a9b4f"
   version "2.1.337"
   license :cannot_represent
 
