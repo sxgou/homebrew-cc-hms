@@ -19,7 +19,7 @@ class CcHms < Formula
   url "https://github.com/sxgou/homebrew-cc-hms/archive/refs/tags/cc-hms-2.1.337.tar.gz"
   sha256 "070f6bed4e6023facf9e22237674b8146f7351ed3ab4cbb68a4ba0feef6a9b4f"
   version "2.1.337"
-  revision 1
+  revision 2
   license :cannot_represent
 
   # Track Claude Code itself, not this tap's tags: the launcher pins one
