@@ -1,4 +1,4 @@
-// Derive the bunfs (Bun standalone module graph) offsets from a Bun-compiled
+// Derive the bunfs (embedded Bun module graph) offsets from a Bun-compiled
 // binary, instead of hand-editing the constants in extract337.js.
 //
 //   node bunfs-offsets.js <binary>

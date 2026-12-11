@@ -8,12 +8,11 @@
 
 ## 背景
 
-官方从 2.1.113 起只发原生二进制包。它在 HarmonyOS 上不是“直接不可用”，而是有三处缺口
-（签名器丢映射数据、ldso 不应用 COPY 重定位、seccomp 杀 `close_range`），要同时打三个补丁
-才能启动，产物约 384 MB，且每次升级都要重新签名和验证。本项目选择更轻的**混合运行**：
+官方从 2.1.113 起只发单个二进制包。本项目不直接运行它，而是取出其中打包的 **JS 模块图**，
+交给 HarmonyBrew 提供的 Bun 执行，再用 `ant-polyfill.js` 补齐官方私有的
+`Bun.ant.CellSegmenter` 原生契约：
 
-> 用官方 2.1.337 包的 JS 模块图（从二进制中解出）+ HarmonyBrew 提供的 Bun 运行，再由
-> `ant-polyfill.js` 补齐官方私有的 `Bun.ant.CellSegmenter` 原生契约。
+> 官方 2.1.337 包的 JS 模块图（从二进制中解出）+ HarmonyBrew 提供的 Bun + `ant-polyfill.js`。
 
 官方二进制**只被读取，从不执行**。项目同时提供 **Homebrew 自定义 tap 公式**
 （`cc-hms`），把整套方案封装成一条 `brew install`。公式与任何 bottle 都不含 Anthropic
@@ -166,8 +165,6 @@ brew upgrade cc-hms     # 或 brew reinstall cc-hms
 
 - 不要提交 `~/.claude.json`、`~/.claude/settings.json` 或任何含 `ANTHROPIC_AUTH_TOKEN`
   的文件；令牌只存在于本机用户配置中。
-- 签名相关口令（如 `~/.ohos/config` 的 debugKey）只在内存中解密使用，不落盘、不写进 shell
-  历史或脚本。
 
 ## 目录结构
 
@@ -182,7 +179,7 @@ docs/
   CUSTOM-TAP.md        tap 目录要求、HarmonyOS 构建限制、Homebrew 安装语义坑、发布步骤
 tools/
   bunfs-offsets.js     从 ELF 的 .bun 段自动推导 SEC/BC/MOFF/MLEN（换版本用）
-  extract337.js        从 standalone 二进制中解出内嵌文件图（bunfs），支持 --auto
+  extract337.js        从官方二进制包中解出内嵌的 JS 模块图（bunfs），支持 --auto
   rewrite-hyb.js       把模块图里的 /$bunfs/root/… 路径改写成安装目录绝对路径
   setup-cache.js       公式首次运行用：下载官方 tgz → 校验 sha256 → 解包到用户缓存
   envrun.sh            仅设置混合环境的包装器（跑测试或不直接跑 cli.js 时用）

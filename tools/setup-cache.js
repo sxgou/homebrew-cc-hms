@@ -4,7 +4,7 @@
 //
 // Downloads Claude Code's official npm tarball from the public registry,
 // verifies its sha256, extracts the JS module graph (bunfs) from the
-// standalone binary, and rewrites the virtual module paths to
+// official binary, and rewrites the virtual module paths to
 // <cache-dir>/bundle. Nothing is executed from the official binary.
 //
 // This deliberately runs outside the Homebrew prefix: the install prefix and

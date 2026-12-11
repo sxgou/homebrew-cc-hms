@@ -1,10 +1,10 @@
 // Extract the embedded JS/file graph (Bun "bunfs" virtual filesystem) from
-// the Claude Code 2.1.337 linux-arm64-musl standalone binary.
+// the Claude Code 2.1.337 linux-arm64-musl official binary.
 //
 //   node extract337.js <path-to-binary> <output-dir> [--inspect] [--auto]
 //                      [--sec=N --bc=N --moff=N --mlen=N --rec=N]
 //
-// The Bun standalone binary embeds its module graph as a metadata table plus a
+// The Bun-compiled binary embeds its module graph as a metadata table plus a
 // payload. The four constants below (SEC/BC/MOFF/MLEN) locate that payload in
 // THIS build (2.1.337). For a different version, pass --auto to derive them
 // from the ELF ".bun" section (see tools/bunfs-offsets.js), or pass the four
