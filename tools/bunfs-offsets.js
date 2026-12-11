@@ -118,13 +118,13 @@ module.exports = { deriveOffsets };
 if (require.main === module) {
   const file = process.argv[2];
   if (!file) {
-    console.error('usage: node bunfs-offsets.js <binary>');
+    console.error('usage: bun bunfs-offsets.js <binary>');
     process.exit(1);
   }
   const o = deriveOffsets(file);
   console.log(JSON.stringify(o, null, 1));
   console.log('\nnext:');
   console.log(
-    `node tools/extract337.js ${file} <outdir> --sec=${o.SEC} --bc=${o.BC} --moff=${o.MOFF} --mlen=${o.MLEN} --rec=${o.REC}`
+    `bun tools/extract337.js ${file} <outdir> --sec=${o.SEC} --bc=${o.BC} --moff=${o.MOFF} --mlen=${o.MLEN} --rec=${o.REC}`
   );
 }

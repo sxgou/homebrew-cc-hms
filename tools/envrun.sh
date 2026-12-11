@@ -1,13 +1,13 @@
 #!/bin/sh
-# Run a command in the hybrid environment (Bun 1.4.0 + intercept.so from
-# 2.1.245), stripping session env inherited from a parent Claude Code.
+# Run a command in the hybrid environment (HarmonyBrew's bun), stripping
+# session env inherited from a parent Claude Code.
 #
 #   tools/envrun.sh claude-hybrid.sh --version
 #   tools/envrun.sh python3 tools/pty_drive.py --cmd '...'
 #
 # This is the environment-only part of hybrid/claude-hybrid.sh; use it when
 # you want to run something other than the bundle's cli.js under the same
-# Bun/ld setup.
+# Bun setup.
 
 unset ANTHROPIC_BASE_URL ANTHROPIC_MODEL ANTHROPIC_SMALL_FAST_MODEL \
       ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL \
@@ -16,10 +16,12 @@ unset ANTHROPIC_BASE_URL ANTHROPIC_MODEL ANTHROPIC_SMALL_FAST_MODEL \
       CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_SESSION_ID CLAUDE_CODE_CHILD_SESSION \
       CLAUDE_PID CLAUDE_CODE_EXECPATH CLAUDE_EFFORT CLAUDECODE
 
-B=${CLAUDE_BUN_DIR:-$HOME/.local/share/claude-2.1.245}
-
-export LD_LIBRARY_PATH=$B/lib
-export LD_PRELOAD=$B/lib/intercept.so
+BUN=${CC_HYBRID_BUN:-$(command -v bun 2>/dev/null)}
+if [ -z "$BUN" ]; then
+  echo "envrun: bun not found; install HarmonyBrew's bun ('brew install bun')" >&2
+  exit 1
+fi
+export CC_HYBRID_BUN=$BUN
 
 RUNDIR=${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}/claude-337-$USER}
 mkdir -p "$RUNDIR" && chmod 700 "$RUNDIR"

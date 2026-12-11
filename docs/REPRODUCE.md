@@ -4,8 +4,9 @@
 复现**。命令都在本仓库根目录执行；涉及本机路径的用变量代替。
 
 > 一句话原理：官方新版的**原生二进制**在 HarmonyOS 上必崩，但它的 **JS 模块图**（打包在
-> 二进制的 bunfs 里）本身是跨平台的。把模块图解出来，用 2.1.245 里**能跑的 Bun 1.4.0**
-> 执行，再补一个 `Bun.ant.CellSegmenter` 的 JS 实现，就能得到完整的新版 CLI/TUI。
+> 二进制的 bunfs 里）本身是跨平台的。把模块图解出来，用 HarmonyBrew 提供的 **bun**
+> （本机验证 1.4.5）执行，再补一个 `Bun.ant.CellSegmenter` 的 JS 实现，就能得到完整的
+> 新版 CLI/TUI。
 
 ---
 
@@ -14,9 +15,9 @@
 | 步骤 | 命令 / 检查点 | 通过标准 |
 | --- | --- | --- |
 | 1. 解包 | `tar xzf <新版>.tgz -C /tmp/ccNEW package/claude` | 得到 ELF 二进制 |
-| 2. 定位偏移 | `node tools/bunfs-offsets.js /tmp/ccNEW/package/claude` | 输出 `records`、`name0` 正常 |
-| 3. 提取 | `node tools/extract337.js <bin> <out> --auto` | 文件数 = `records`，无 dup |
-| 4. 改写路径 | `node tools/rewrite-hyb.js <install>` | 打印 `files changed` 与入口 |
+| 2. 定位偏移 | `bun tools/bunfs-offsets.js /tmp/ccNEW/package/claude` | 输出 `records`、`name0` 正常 |
+| 3. 提取 | `bun tools/extract337.js <bin> <out> --auto` | 文件数 = `records`，无 dup |
+| 4. 改写路径 | `bun tools/rewrite-hyb.js <install>` | 打印 `files changed` 与入口 |
 | 5. 拷 polyfill/入口/启动器 | `cp hybrid/ant-polyfill.js hybrid/hyb-entry.js hybrid/claude-hybrid.sh <install>/` | — |
 | 6. 冒烟 | `<install>/claude-hybrid.sh --version` | 打印新版本号 |
 | 7. 非交互 | `... -p "reply OK" --model haiku` | 模型正常返回 |
@@ -46,9 +47,10 @@ Claude Code 的 JS。
 Bun 的 standalone 可执行文件 = 原生 Bun 运行时 + 打包进去的 JS 模块图（bunfs）。两者边界清晰：
 模块图是普通 JS/资源文件，只依赖 `Bun.*` API 的一个子集。因此：
 
-- 用 **2.1.245 的 `bin/claude.bun`（Bun 1.4.0）** 当运行时 —— 它在本机验证可跑；
+- 用 **HarmonyBrew 的 `bun`**（本机验证 1.4.5，`brew install bun`）当运行时 —— 它在
+  HarmonyOS 上能正常启动；
 - 用 **新版模块图** 当应用 —— 拿到新功能；
-- 差集只有新版用到的、1.4.0 没有的 API。2.1.337 的差集就是 `Bun.ant.CellSegmenter`
+- 差集只有新版用到的、该 Bun 版本没有的 API。2.1.337 的差集就是 `Bun.ant.CellSegmenter`
   （新终端渲染器）以及几个可降级的小接口。
 
 若未来版本又引入新的原生 API，`--version`/`-p` 往往仍能跑，TUI 才暴露问题；届时按第 7 节
@@ -65,11 +67,11 @@ tar xzf anthropic-ai-claude-code-linux-arm64-musl-$NEW.tgz -C /tmp/ccNEW package
 ls -l /tmp/ccNEW/package/claude
 ```
 
-确认运行时（**只读使用，不要改 2.1.245 安装**）：
+确认运行时（HarmonyBrew 的 bun；没装就 `brew install bun`）：
 
 ```sh
-ls ~/.local/share/claude-2.1.245/bin/claude.bun   # Bun 1.4.0
-~/.local/share/claude-2.1.245/bin/claude.bun --version
+command -v bun
+bun --version        # 本机验证为 1.4.5
 ```
 
 ---
@@ -79,7 +81,7 @@ ls ~/.local/share/claude-2.1.245/bin/claude.bun   # Bun 1.4.0
 ### 3.1 自动推导（首选）
 
 ```sh
-node tools/bunfs-offsets.js /tmp/ccNEW/package/claude
+bun tools/bunfs-offsets.js /tmp/ccNEW/package/claude
 ```
 
 输出示例（2.1.337）：
@@ -156,7 +158,7 @@ Bun 把文件图放在 ELF 的 `.bun` 段里，布局是：
 ## 4. 提取模块图
 
 ```sh
-node tools/extract337.js /tmp/ccNEW/package/claude /tmp/ccNEW/bundle --auto
+bun tools/extract337.js /tmp/ccNEW/package/claude /tmp/ccNEW/bundle --auto
 ```
 
 先跑 `--inspect` 只看统计、不落盘，确认：
@@ -179,7 +181,7 @@ node tools/extract337.js /tmp/ccNEW/package/claude /tmp/ccNEW/bundle --auto
 H=~/.local/share/claude-2.1.337-hyb
 mkdir -p "$H"
 cp -r /tmp/ccNEW/bundle "$H/bundle"
-node tools/rewrite-hyb.js "$H"          # 同时把入口模块 cli 复制为 bundle/cli.js
+bun tools/rewrite-hyb.js "$H"          # 同时把入口模块 cli 复制为 bundle/cli.js
 cp hybrid/ant-polyfill.js hybrid/hyb-entry.js hybrid/claude-hybrid.sh "$H/"
 chmod +x "$H/claude-hybrid.sh"
 ```
@@ -197,13 +199,13 @@ chmod +x "$H/claude-hybrid.sh"
 
 1. **清理继承的环境**：unset `ANTHROPIC_*`、`CLAUDE_*`。否则会继承外层 Claude 的模型/端点/
    配置，导致登录态或行为异常。
-2. **指向 1.4.0 运行时**：
+2. **指向 HarmonyBrew 的 bun**：
    ```sh
-   LD_LIBRARY_PATH=$B/lib LD_PRELOAD=$B/lib/intercept.so \
-     "$B/bin/claude.bun" "$H/hyb-entry.js" --messaging-socket-path ... "$@"
+   BUN=${CC_HYBRID_BUN:-$(command -v bun)}
+   "$BUN" "$H/hyb-entry.js" --messaging-socket-path ... "$@"
    ```
-   `intercept.so` 来自 2.1.245 安装，负责 HarmonyOS 上的系统调用兼容。
-   **不要用 `--preload` 加载 polyfill**：Bun 1.4.0 的 CLI-preload 路径会在启动时扫描 cwd
+   不需要 `LD_PRELOAD` / `LD_LIBRARY_PATH`；HarmonyBrew 的 bun 在鸿蒙上可直接运行。
+   **不要用 `--preload` 加载 polyfill**：Bun 的 CLI-preload 路径会在启动时扫描 cwd
    的祖先目录，在 HarmonyOS 上撞到不可列目录的 `/storage/Users`（root 属主 711），启动时
    先打一行 `error: Cannot read directory "/storage/Users/": EPERM`（无害但难看）。
    `hyb-entry.js` 是普通入口模块，按同样顺序先 `import` polyfill、再 `import`
@@ -230,8 +232,8 @@ drawFrame → layout.paint(Em/CellSegmenter) → diffWithLogUpdate → log.rende
           → Sm(optimize) → B6i(emit) → JJt → stdout.write
 ```
 
-1.4.0 没有 `CellSegmenter`，第一次 `new` 就是 `undefined`，整个 TUI 渲染链路不产出任何字节。
-`hybrid/ant-polyfill.js` 用 JS 重实现它：
+HarmonyBrew 的 Bun 1.4.x 没有 `CellSegmenter`，第一次 `new` 就是 `undefined`，整个 TUI
+渲染链路不产出任何字节。`hybrid/ant-polyfill.js` 用 JS 重实现它：
 
 ### 7.1 方法
 
@@ -324,9 +326,9 @@ python3 tools/pty_drive.py --cmd ~/.local/share/claude-2.1.337-hyb/claude-hybrid
 
 | 现象 | 根因 | 处理 |
 | --- | --- | --- |
-| 启动 ~119ms 后 exit 134、`panic` | 用了新版自带 Bun ≥1.4.1 | 换 2.1.245 的 `claude.bun`（1.4.0） |
+| 启动 ~119ms 后 exit 134、`panic` | 跑了原生二进制或它自带的 Bun ≥1.4.1 | 不要跑原生二进制；用 HarmonyBrew 的 `bun` 跑混合入口 |
 | 直接 `EACCES` | ELF 未签名 | 用 `binary-sign-tool` 签名，或别跑原生二进制 |
-| 启动先打 `error: Cannot read directory "/storage/Users/": EPERM` | Bun 1.4.0 CLI `--preload` 启动时扫描 cwd 祖先，`/storage/Users` 不可列 | 改用入口模块 `hyb-entry.js`（先 import polyfill 再 import cli.js），别用 `--preload`。消息来自 Bun 原生，JS 侧只在日志脱敏正则里出现过该字符串 |
+| 启动先打 `error: Cannot read directory "/storage/Users/": EPERM` | Bun CLI `--preload` 启动时扫描 cwd 祖先，`/storage/Users` 不可列 | 改用入口模块 `hyb-entry.js`（先 import polyfill 再 import cli.js），别用 `--preload`。消息来自 Bun 原生，JS 侧只在日志脱敏正则里出现过该字符串 |
 | `--version` 正常、`-p` 正常、TUI 全白 | `Bun.ant.CellSegmenter` 缺失或没被调用 | 检查入口 `hyb-entry.js` 是否先加载了 polyfill、polyfill 是否赋值；加日志看 `segment` 调用次数 |
 | `this.sgrKeys.length` TypeError | polyfill 替换了持久数组 | 原地 `push`，不要重新赋值 |
 | 看起来“画完就卡死” | 自己加的调试语句在错误对象上取属性，异常被吞 | 先确认 `patches=0` 只是内容未变的正常帧；逐步删调试语句 |
@@ -334,7 +336,7 @@ python3 tools/pty_drive.py --cmd ~/.local/share/claude-2.1.337-hyb/claude-hybrid
 | 提取后文件互相 `/$bunfs/...` 找不到 | 没做路径改写 | 跑 `rewrite-hyb.js` |
 | 名字乱码/错位 | 表基址多/少 8 字节，或把 `MLEN` 读到 +40 | 记录从 `MOFF+8` 开始；`MLEN` 在 `+36` |
 | 少量文件内容乱码 | UTF-16LE 记录未转码 | `enc==2` 时按 UTF-16LE 解码再写 UTF-8 |
-| `/exit` 在 pty 里不返回 | 测试台现象，2.1.245 同样 | 以真实终端为准 |
+| `/exit` 在 pty 里不返回 | 测试台现象 | 以真实终端为准 |
 
 ---
 
@@ -350,7 +352,7 @@ python3 tools/pty_drive.py --cmd ~/.local/share/claude-2.1.337-hyb/claude-hybrid
 - [ ] pty 下 TUI 能看到界面并能输入
 - [ ] 检查 `Bun.ant.*` 差集是否有新增（`grep -oh "Bun\.ant\.[A-Za-z_$]*" bundle/*.js | sort -u`）
 - [ ] 记录新偏移与新版本号到本文件/知识库
-- [ ] 2.1.245 安装保持未改动；回滚只需不用混合启动器
+- [ ] `brew reinstall cc-hybrid` 后 tap 文件仍完整（见 CUSTOM-TAP.md 的“两个实现坑”）
 
 ---
 
@@ -359,5 +361,5 @@ python3 tools/pty_drive.py --cmd ~/.local/share/claude-2.1.337-hyb/claude-hybrid
 - 不提交/不外传 `~/.claude.json`、`~/.claude/settings.json` 或任何含 `ANTHROPIC_AUTH_TOKEN`
   的文件；令牌只留在本机用户配置。
 - 签名口令只在内存解密使用，不落盘、不进 shell 历史/脚本。
-- 实验产物放 `/tmp`；不修改 2.1.245 安装；不自动 push 任何仓库。
+- 实验产物放 `/tmp`；不修改系统里已有的软件安装；不自动 push 任何仓库。
 - 本方案依赖官方分发的二进制内容，仅用于在本机运行已授权的客户端。

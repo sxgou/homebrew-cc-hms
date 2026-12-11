@@ -2,6 +2,11 @@
 
 本文件记录 `Formula/c/cc-hybrid.rb` 的设计约束、本地验证方法与发布步骤。
 
+以下内容假定机器上已经装好 HarmonyBrew（鸿蒙版 Homebrew）。全新机器的安装步骤见
+<https://atomgit.com/Harmonybrew/docs/blob/main/zh-CN/user/install.md>：打开开发者选项与
+“运行来自非应用市场的扩展程序”，执行官方安装脚本，再把 `brew shellenv` 加进 shell。
+公式依赖核心 tap 的 `bun`，普通 `brew install` 会一并装好。
+
 ## 为什么是自定义 tap
 
 HarmonyBrew/homebrew-core 的准入要求是：开源、能从源码构建、不打包预编译二进制（只有

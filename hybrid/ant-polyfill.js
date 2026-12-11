@@ -1,8 +1,8 @@
-// Bun.ant compatibility layer for Claude Code 2.1.337 on Bun 1.4.0.
+// Bun.ant compatibility layer for Claude Code 2.1.337 on HarmonyBrew's Bun.
 //
 // 2.1.337's terminal renderer requires Bun.ant.CellSegmenter, which only exists in
 // the private @anthropic-ai/bun-internal runtime shipped with the official build.
-// 2.1.245's Bun 1.4.0 exposes a partial Bun.ant but not the grapheme/cell
+// HarmonyBrew's Bun 1.4.x exposes a partial Bun.ant but not the grapheme/cell
 // segmenter. This file implements the native contract the bundled JS relies on:
 //
 //   native.segment(text, cells, runs, reordered) -> count (or -needed)

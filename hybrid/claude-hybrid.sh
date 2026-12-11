@@ -1,19 +1,17 @@
 #!/bin/sh
-# Claude Code v2.1.337 (hybrid) launcher for HarmonyOS / Bun 1.4.0.
+# Claude Code v2.1.337 (hybrid) launcher for HarmonyOS.
 #
-# Runs the official 2.1.337 JS bundle on 2.1.245's patched Bun (Bun 1.4.0)
-# with ant-polyfill.js providing the Bun.ant.CellSegmenter the bundle needs.
-# The 2.1.245 install is used read-only; roll back by running your normal
-# `claude` launcher again.
+# Runs the official 2.1.337 JS bundle on HarmonyBrew's bun, with
+# ant-polyfill.js providing the Bun.ant.CellSegmenter the bundle needs.
 #
 # Install: this file, ant-polyfill.js and hyb-entry.js are expected to live
 # next to the extracted bundle, i.e. ~/.local/share/claude-2.1.337-hyb/ with
-# bundle/cli.js inside it. Override CLAUDE_245_DIR / CLAUDE_337_DIR to taste.
+# bundle/cli.js inside it. Override CC_HYBRID_BUN / CLAUDE_337_DIR to taste.
 #
-# The polyfill is loaded by hyb-entry.js, not by `bun --preload`: Bun 1.4.0
-# scans the cwd ancestry on the CLI-preload path, which prints a harmless
-# EPERM on HarmonyOS (see README troubleshooting). A normal entry module
-# loads the polyfill in the same order without that scan.
+# The polyfill is loaded by hyb-entry.js, not by `bun --preload`: Bun's
+# CLI-preload path scans the cwd ancestry, which prints a harmless EPERM on
+# HarmonyOS (see README troubleshooting). A normal entry module loads the
+# polyfill in the same order without that scan.
 
 # strip session/provider env inherited from a parent Claude/Claude Code
 unset ANTHROPIC_BASE_URL ANTHROPIC_MODEL ANTHROPIC_SMALL_FAST_MODEL \
@@ -23,11 +21,13 @@ unset ANTHROPIC_BASE_URL ANTHROPIC_MODEL ANTHROPIC_SMALL_FAST_MODEL \
       CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_SESSION_ID CLAUDE_CODE_CHILD_SESSION \
       CLAUDE_PID CLAUDE_CODE_EXECPATH CLAUDE_EFFORT CLAUDECODE
 
-B=${CLAUDE_245_DIR:-$HOME/.local/share/claude-2.1.245}
 H=${CLAUDE_337_DIR:-$HOME/.local/share/claude-2.1.337-hyb}
+BUN=${CC_HYBRID_BUN:-$(command -v bun 2>/dev/null)}
+if [ -z "$BUN" ]; then
+  echo "claude-hybrid: bun not found; install HarmonyBrew's bun ('brew install bun')" >&2
+  exit 1
+fi
 
-export LD_LIBRARY_PATH=$B/lib
-export LD_PRELOAD=$B/lib/intercept.so
 export DISABLE_AUTOUPDATER=1
 
 # private scratch dirs: 2.1.337's cross-session messaging socket refuses
@@ -37,7 +37,7 @@ mkdir -p "$RUNDIR" && chmod 700 "$RUNDIR"
 export CLAUDE_CODE_TMPDIR=$RUNDIR/tmp
 mkdir -p "$CLAUDE_CODE_TMPDIR"
 
-exec "$B/bin/claude.bun" \
+exec "$BUN" \
   "$H/hyb-entry.js" \
   --messaging-socket-path "$RUNDIR/claude-msg-$$.sock" \
   "$@"

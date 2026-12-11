@@ -1,7 +1,7 @@
 // Hybrid entry: load the ANT polyfill, then run the official 2.1.337 CLI.
 //
-// Why an entry module instead of `bun --preload`: Bun 1.4.0's CLI preload
-// path performs a directory scan up the cwd ancestry during startup. On
+// Why an entry module instead of `bun --preload`: Bun's CLI preload path
+// performs a directory scan up the cwd ancestry during startup. On
 // HarmonyOS, /storage/Users is root-owned 711 (traversable, not listable),
 // so that scan prints `error: Cannot read directory "/storage/Users/":
 // EPERM` and carries on. Importing the polyfill from a normal entry module
