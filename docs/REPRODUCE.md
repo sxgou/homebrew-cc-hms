@@ -18,10 +18,10 @@
 | 2. 定位偏移 | `bun tools/bunfs-offsets.js /tmp/ccNEW/package/claude` | 输出 `records`、`name0` 正常 |
 | 3. 提取 | `bun tools/extract337.js <bin> <out> --auto` | 文件数 = `records`，无 dup |
 | 4. 改写路径 | `bun tools/rewrite-hyb.js <install>` | 打印 `files changed` 与入口 |
-| 5. 拷 polyfill/入口/启动器 | `cp hybrid/ant-polyfill.js hybrid/hyb-entry.js hybrid/claude-hybrid.sh <install>/` | — |
-| 6. 冒烟 | `<install>/claude-hybrid.sh --version` | 打印新版本号 |
+| 5. 拷 polyfill/入口/启动器 | `cp hybrid/ant-polyfill.js hybrid/hyb-entry.js hybrid/cc-hms.sh <install>/` | — |
+| 6. 冒烟 | `<install>/cc-hms.sh --version` | 打印新版本号 |
 | 7. 非交互 | `... -p "reply OK" --model haiku` | 模型正常返回 |
-| 8. TUI | `python3 tools/pty_drive.py --cmd <install>/claude-hybrid.sh ...` | 能看到界面文字 |
+| 8. TUI | `python3 tools/pty_drive.py --cmd <install>/cc-hms.sh ...` | 能看到界面文字 |
 
 任何一步失败，先看第 9 节排错表。
 
@@ -178,12 +178,12 @@ bun tools/extract337.js /tmp/ccNEW/package/claude /tmp/ccNEW/bundle --auto
 绝对路径：
 
 ```sh
-H=~/.local/share/claude-2.1.337-hyb
+H=~/.local/share/cc-hms
 mkdir -p "$H"
 cp -r /tmp/ccNEW/bundle "$H/bundle"
 bun tools/rewrite-hyb.js "$H"          # 同时把入口模块 cli 复制为 bundle/cli.js
-cp hybrid/ant-polyfill.js hybrid/hyb-entry.js hybrid/claude-hybrid.sh "$H/"
-chmod +x "$H/claude-hybrid.sh"
+cp hybrid/ant-polyfill.js hybrid/hyb-entry.js hybrid/cc-hms.sh "$H/"
+chmod +x "$H/cc-hms.sh"
 ```
 
 `rewrite-hyb.js` 同时处理两种前缀：`/$bunfs/root/` 与 Windows 形式的 `B:/~BUN/root/`。
@@ -195,13 +195,13 @@ chmod +x "$H/claude-hybrid.sh"
 
 ## 6. 启动方式与环境
 
-`claude-hybrid.sh` 关键行为（升级时通常不用改）：
+`cc-hms.sh` 关键行为（升级时通常不用改）：
 
 1. **清理继承的环境**：unset `ANTHROPIC_*`、`CLAUDE_*`。否则会继承外层 Claude 的模型/端点/
    配置，导致登录态或行为异常。
 2. **指向 HarmonyBrew 的 bun**：
    ```sh
-   BUN=${CC_HYBRID_BUN:-$(command -v bun)}
+   BUN=${CC_HMS_BUN:-$(command -v bun)}
    "$BUN" "$H/hyb-entry.js" --messaging-socket-path ... "$@"
    ```
    不需要 `LD_PRELOAD` / `LD_LIBRARY_PATH`；HarmonyBrew 的 bun 在鸿蒙上可直接运行。
@@ -218,7 +218,7 @@ chmod +x "$H/claude-hybrid.sh"
 运行：
 
 ```sh
-~/.local/share/claude-2.1.337-hyb/claude-hybrid.sh
+~/.local/share/cc-hms/cc-hms.sh
 ```
 
 ---
@@ -290,14 +290,14 @@ uris          超链接 URI 池，下标 0 = ""（无链接）
 
 ```sh
 # 1) 版本号：只加载模块图，验证提取/改写/运行时
-~/.local/share/claude-2.1.337-hyb/claude-hybrid.sh --version
+~/.local/share/cc-hms/cc-hms.sh --version
 # => 2.1.337 (Claude Code)
 
 # 2) 非交互：验证 auth、网络、JS 逻辑
-.../claude-hybrid.sh -p "reply with exactly: OK337" --model haiku
+.../cc-hms.sh -p "reply with exactly: OK337" --model haiku
 
 # 3) 交互 TUI：验证渲染层
-python3 tools/pty_drive.py --cmd ~/.local/share/claude-2.1.337-hyb/claude-hybrid.sh \
+python3 tools/pty_drive.py --cmd ~/.local/share/cc-hms/cc-hms.sh \
   --type '/help\r' --type-after 8 --hold 25 --marker 'Claude Code v2.1.337'
 ```
 
@@ -352,7 +352,7 @@ python3 tools/pty_drive.py --cmd ~/.local/share/claude-2.1.337-hyb/claude-hybrid
 - [ ] pty 下 TUI 能看到界面并能输入
 - [ ] 检查 `Bun.ant.*` 差集是否有新增（`grep -oh "Bun\.ant\.[A-Za-z_$]*" bundle/*.js | sort -u`）
 - [ ] 记录新偏移与新版本号到本文件/知识库
-- [ ] `brew reinstall cc-hybrid` 后 tap 文件仍完整（见 CUSTOM-TAP.md 的“两个实现坑”）
+- [ ] `brew reinstall cc-hms` 后 tap 文件仍完整（见 CUSTOM-TAP.md 的“两个实现坑”）
 
 ---
 

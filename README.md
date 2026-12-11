@@ -1,6 +1,6 @@
-# Claude-For-HarmonyOS
+# cc-hms
 
-在 HarmonyOS PC 上运行**最新版 Claude Code（2.1.337）**的非官方项目。
+在 HarmonyOS PC 上运行**最新版 Claude Code（2.1.337）**的非官方启动器。
 
 > **免责声明（摘要）**：本项目与 Anthropic PBC 无任何隶属、赞助或背书关系，不分发、
 > 不托管 Claude Code 的代码或二进制。使用需自备合法账号，并遵守 Anthropic 的服务条款。
@@ -15,7 +15,7 @@
 > `ant-polyfill.js` 补齐官方私有的 `Bun.ant.CellSegmenter` 原生契约。
 
 官方二进制**只被读取，从不执行**。项目同时提供 **Homebrew 自定义 tap 公式**
-（`cc-hybrid`），把整套方案封装成一条 `brew install`。公式与任何 bottle 都不含 Anthropic
+（`cc-hms`），把整套方案封装成一条 `brew install`。公式与任何 bottle 都不含 Anthropic
 的代码或二进制，详见 [docs/CUSTOM-TAP.md](docs/CUSTOM-TAP.md)。
 
 ## 使用与配置规则
@@ -52,18 +52,19 @@
 
 4. 确认可用：`brew --version`。以后每个新终端都会自动加载（也可以先 `brew update`）。
 
-### 第 1 步：安装 cc-hybrid
+### 第 1 步：安装 cc-hms
 
 ```sh
-brew tap sxgou/cc-hybrid https://github.com/sxgou/Claude-For-HarmonyOS
-brew trust sxgou/cc-hybrid
-brew install cc-hybrid
-cc-hybrid --version    # 首次会下载并解包，最后输出 2.1.337 (Claude Code)
+brew tap sxgou/cc-hms
+brew trust sxgou/cc-hms
+brew install cc-hms
+cc-hms --version    # 首次会下载并解包，最后输出 2.1.337 (Claude Code)
 ```
 
 说明：
 
-- 仓库名不是 `homebrew-*`，所以 `brew tap` 必须带完整 URL。
+- 仓库按 Homebrew 约定命名为 `homebrew-cc-hms`，所以 `brew tap sxgou/cc-hms`
+  不需要再带 URL。
 - HarmonyOS 上使用普通 `brew install`；`--build-from-source`、`--build-bottle`、
   `brew fetch` 会被 HarmonyBrew 拒绝，不要写进安装命令。
 - 公式的源码 `url` 指向本仓库的 tag 归档（约 30 KB），安装时不会下载 Anthropic
@@ -74,14 +75,14 @@ cc-hybrid --version    # 首次会下载并解包，最后输出 2.1.337 (Claude
 
 ### 首次运行
 
-第一次运行 `cc-hybrid` 时：
+第一次运行 `cc-hms` 时：
 
 1. 从 **npm 官方 registry** 下载
    `@anthropic-ai/claude-code-linux-arm64-musl-2.1.337.tgz`（约 185 MB）；
 2. 校验公式中固定的 sha256（`6459d3fa…e392`），不匹配立即删除并报错；
 3. 用 `tar` 解出 `package/claude`，再由 `extract337.js --auto` 解出内嵌 JS 模块图，
    `rewrite-hyb.js` 改写虚拟路径；
-4. 产物写入 `${XDG_CACHE_HOME:-$HOME/.cache}/cc-hybrid`（约 100 MB）。
+4. 产物写入 `${XDG_CACHE_HOME:-$HOME/.cache}/cc-hms`（约 100 MB）。
 
 官方二进制只被读取，从不执行。之后每次启动直接使用缓存，热启动约 2 秒。
 
@@ -91,9 +92,9 @@ cc-hybrid --version    # 首次会下载并解包，最后输出 2.1.337 (Claude
 
 | 变量 | 作用 | 默认 |
 |---|---|---|
-| `CC_HYBRID_TARBALL` | 用本地已有的 tgz（仍会校验 sha256） | 从 registry 下载 |
-| `CC_HYBRID_FORCE=1` | 忽略已完成缓存，强制重新下载/解包 | 不强制 |
-| `CC_HYBRID_BUN` | 指定别的 bun 可执行文件 | `PATH` 中的 `bun` |
+| `CC_HMS_TARBALL` | 用本地已有的 tgz（仍会校验 sha256） | 从 registry 下载 |
+| `CC_HMS_FORCE=1` | 忽略已完成缓存，强制重新下载/解包 | 不强制 |
+| `CC_HMS_BUN` | 指定别的 bun 可执行文件 | `PATH` 中的 `bun` |
 | `XDG_CACHE_HOME` | 缓存根目录 | `$HOME/.cache` |
 | `XDG_RUNTIME_DIR` | 私有 socket/临时目录 | 缓存下的 `run/` |
 
@@ -105,13 +106,13 @@ cc-hybrid --version    # 首次会下载并解包，最后输出 2.1.337 (Claude
 
 ### 日常使用
 
-- 启动用 `cc-hybrid`，**不会替换/覆盖原来的 `claude`**，两者并存。
+- 启动用 `cc-hms`，**不会替换/覆盖原来的 `claude`**，两者并存。
 - 首次进入某个目录会照常出现"是否信任此文件夹"的提示。
 - 自动更新已关闭（启动器设置 `DISABLE_AUTOUPDATER=1`）；升级请更新公式。
 - 登录与凭证沿用 Claude Code 自身的方式（订阅登录或 API key），启动器只清理从父会话
   继承的 `CLAUDE_*` 标记，不会改动 `ANTHROPIC_*` 凭证。
-- 卸载：`brew uninstall cc-hybrid`；缓存可手动删除 `~/.cache/cc-hybrid`。
-- 不想再用了直接不要再运行 `cc-hybrid` 即可，本方案不修改系统里的任何其他文件。
+- 卸载：`brew uninstall cc-hms`；缓存可手动删除 `~/.cache/cc-hms`。
+- 不想再用了直接不要再运行 `cc-hms` 即可，本方案不修改系统里的任何其他文件。
 
 ### 使用规则
 
@@ -121,43 +122,10 @@ cc-hybrid --version    # 首次会下载并解包，最后输出 2.1.337 (Claude
 4. 不要重新分发缓存中的 bundle、官方 tarball 或任何解包产物。
 5. 商业使用或大规模分发前，请自行评估合规风险并咨询专业律师。
 
-### 手工安装（不使用 Homebrew 时）
-
-前置条件：本机可用的 `bun`（推荐直接用 HarmonyBrew：`brew install bun`）；官方 tgz；
-`tar`。
-
-```sh
-# 1. 解出 npm 包里的原生二进制
-mkdir -p /tmp/cc337 && tar xzf anthropic-ai-claude-code-linux-arm64-musl-2.1.337.tgz -C /tmp/cc337
-
-# 2. 从二进制中提取内嵌 JS 文件图。--auto 从 ELF 的 .bun 段自动推导偏移
-bun tools/extract337.js /tmp/cc337/package/claude /tmp/cc337/bundle337 --auto
-
-# 3. 布置安装目录
-H=~/.local/share/claude-2.1.337-hyb
-mkdir -p "$H" && cp -r /tmp/cc337/bundle337 "$H/bundle"
-
-# 4. 改写 bunfs 虚拟路径为真实绝对路径，并生成入口 bundle/cli.js
-bun tools/rewrite-hyb.js "$H"
-
-# 5. 放入 polyfill、入口模块与启动脚本
-cp hybrid/ant-polyfill.js hybrid/hyb-entry.js hybrid/claude-hybrid.sh "$H/"
-chmod +x "$H/claude-hybrid.sh"
-
-# 6. 启动
-"$H/claude-hybrid.sh"
-```
-
-`extract337.js` 顶部的 `SEC / BC / MOFF / MLEN` 是 2.1.337 `linux-arm64-musl` 二进制里的
-偏移量；换版本时用 `--auto`（底层 `tools/bunfs-offsets.js` 从 `.bun` 段推导）或手工传入
-`--sec= --bc= --moff= --mlen=`。推导与踩坑见 [docs/REPRODUCE.md](docs/REPRODUCE.md)。
-**不要试图直接运行原生二进制。**
-
 ## 升级
 
-- 公式方式：更新公式里的 `url` / `sha256` / `version`，同步 `tools/setup-cache.js` 的
-  `VERSION` / `URL` / `SHA256`，然后 `brew reinstall cc-hybrid`。
-- 手工方式：按 [docs/REPRODUCE.md](docs/REPRODUCE.md) 的升级 checklist 重新提取。
+更新公式里的 `url` / `sha256` / `version`，同步 `tools/setup-cache.js` 的
+`VERSION` / `URL` / `SHA256`，然后 `brew reinstall cc-hms`。
 
 完整步骤（偏移定位 → 提取 → 改写 → 验证 → 排错）见 [docs/REPRODUCE.md](docs/REPRODUCE.md)。
 
@@ -185,11 +153,11 @@ chmod +x "$H/claude-hybrid.sh"
 ## 目录结构
 
 ```
-Formula/c/cc-hybrid.rb  Homebrew 自定义 tap 公式（运行时下载官方包并解包，安装前缀无 Anthropic 内容）
+Formula/c/cc-hms.rb  Homebrew 自定义 tap 公式（运行时下载官方包并解包，安装前缀无 Anthropic 内容）
 hybrid/
   ant-polyfill.js      Bun.ant.CellSegmenter 的 JS 实现（segment / paint / setCell + 持久数组契约）
   hyb-entry.js         入口模块：先 import polyfill 再 import cli.js（避免 Bun --preload 的 EPERM 扫描）
-  claude-hybrid.sh     手工安装用启动脚本：环境清理、私有 socket 目录（运行时用 PATH 中的 bun）
+  cc-hms.sh     开发/调试用启动脚本：环境清理、私有 socket 目录（运行时用 PATH 中的 bun）
 docs/
   REPRODUCE.md         复现与升级手册：根因、bunfs 偏移推导、polyfill 契约、排错表
   CUSTOM-TAP.md        tap 目录要求、HarmonyOS 构建限制、Homebrew 安装语义坑、发布步骤

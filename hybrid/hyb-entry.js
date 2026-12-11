@@ -10,7 +10,7 @@
 // the install prefix stays free of Anthropic artifacts (bottle-safe). The
 // polyfill stays next to this entry module in the install prefix.
 const here = import.meta.dir;
-const dir = process.env.CLAUDE_HYB_DIR || here;
+const dir = process.env.CC_HMS_DIR || here;
 const cli = dir + "/bundle/cli.js";
 process.argv[1] = cli; // keep argv looking like a direct cli.js invocation
 await import(here + "/ant-polyfill.js");

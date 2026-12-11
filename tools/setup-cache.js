@@ -1,4 +1,4 @@
-// One-time runtime setup for the cc-hybrid launcher.
+// One-time runtime setup for the cc-hms launcher.
 //
 //   bun setup-cache.js <cache-dir>
 //
@@ -12,8 +12,8 @@
 // is fetched from the publisher on the user's machine.
 //
 // Env overrides for testing/offline use:
-//   CC_HYBRID_TARBALL  path to an already-downloaded tgz (still verified)
-//   CC_HYBRID_FORCE=1  re-extract even if the cache looks complete
+//   CC_HMS_TARBALL  path to an already-downloaded tgz (still verified)
+//   CC_HMS_FORCE=1  re-extract even if the cache looks complete
 
 const fs = require("fs");
 const path = require("path");
@@ -24,7 +24,7 @@ const URL =
   "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64-musl/-/claude-code-linux-arm64-musl-2.1.337.tgz";
 const SHA256 = "6459d3fa255f3e5807a9a084e9e190b93f6bf56320dc77082214af558f76e392";
 
-const DST = path.resolve(process.argv[2] || process.env.CLAUDE_HYB_DIR || "");
+const DST = path.resolve(process.argv[2] || process.env.CC_HMS_DIR || "");
 if (!DST) {
   console.error("usage: bun setup-cache.js <cache-dir>");
   process.exit(1);
@@ -36,10 +36,10 @@ const lock = path.join(DST, ".setup.lock");
 const tgz = path.join(DST, "claude-code-" + VERSION + ".tgz");
 const tmp = path.join(DST, "tmp-" + process.pid);
 
-const log = (s) => process.stderr.write("cc-hybrid: " + s + "\n");
+const log = (s) => process.stderr.write("cc-hms: " + s + "\n");
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-if (fs.existsSync(done) && process.env.CC_HYBRID_FORCE !== "1") process.exit(0);
+if (fs.existsSync(done) && process.env.CC_HMS_FORCE !== "1") process.exit(0);
 
 fs.mkdirSync(DST, { recursive: true, mode: 0o700 });
 
@@ -52,7 +52,7 @@ for (let attempt = 0; ; attempt++) {
     if (e.code !== "EEXIST") throw e;
     if (fs.existsSync(done)) process.exit(0);
     if (attempt > 300) {
-      console.error("cc-hybrid: another setup is stuck; remove " + lock);
+      console.error("cc-hms: another setup is stuck; remove " + lock);
       process.exit(1);
     }
     sleep(1000);
@@ -93,9 +93,9 @@ async function downloadOnce() {
 }
 
 async function download() {
-  if (process.env.CC_HYBRID_TARBALL) {
-    log("using local tarball " + process.env.CC_HYBRID_TARBALL);
-    fs.copyFileSync(process.env.CC_HYBRID_TARBALL, tgz);
+  if (process.env.CC_HMS_TARBALL) {
+    log("using local tarball " + process.env.CC_HMS_TARBALL);
+    fs.copyFileSync(process.env.CC_HMS_TARBALL, tgz);
     return;
   }
   for (let attempt = 1; ; attempt++) {

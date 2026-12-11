@@ -4,14 +4,14 @@
 //
 //   node rewrite-hyb.js <install-dir>
 //
-// e.g. node rewrite-hyb.js ~/.local/share/claude-2.1.337-hyb
+// e.g. node rewrite-hyb.js ~/.local/share/cc-hms
 // Bundle files are expected under <install-dir>/bundle/. Also copies the
 // entry module "cli" to "bundle/cli.js".
 
 const fs = require('fs');
 const path = require('path');
 
-const DST = (process.argv[2] || process.env.CLAUDE_337_DIR || '').replace(/\/+$/, '');
+const DST = (process.argv[2] || process.env.CC_HMS_DIR || '').replace(/\/+$/, '');
 if (!DST) {
   console.error('usage: node rewrite-hyb.js <install-dir>  (bundle/ inside it)');
   process.exit(1);
